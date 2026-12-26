@@ -2,6 +2,7 @@ from pathlib import Path
 import json, sys
 from lxml import html
 from xml.etree import ElementTree as ET
+import ogp
 src=Path(sys.argv[1]); out=Path(sys.argv[2]); r=json.loads((src/'records.json').read_text()); doc=html.fromstring((out/'index.html').read_text())
 def cls(c):return "contains(concat(' ', normalize-space(@class), ' '), ' "+c+" ')"
 articles=doc.xpath("//article["+cls("detail-page")+"]")
@@ -14,6 +15,9 @@ for a in doc.xpath("//a[starts-with(@href,'#')]"):
     assert a.get('href')[1:] in ids,a.get('href')
 for resource in doc.xpath("//img[@src] | //script[@src] | //link[@href] | //a[@download] | //a[contains(@href,'.svg')]"):
     p=resource.get('src') or resource.get('href')
+    if resource.tag == 'link' and resource.get('rel') == 'canonical':
+        assert p == ogp.SITE_URL, p
+        continue
     if p.endswith('Visual-Lean4-HTML.zip'):continue
     assert (out/p).is_file(),p
 nfig=0
@@ -38,3 +42,29 @@ for item in articles:
     else: assert not item.xpath(".//*["+cls("diagram-frame")+" or "+cls("state")+"]"),name
 assert nfig==175
 print("PASS: 186 HTML entries; 175 SVGs; 350 exact InfoView states; 175 original proof excerpts; 9 actual diagnostics; 188 parser rows; all IDs and local links")
+
+# Social crawlers must find the complete preview in the HTML head, without JS.
+head = doc.xpath("/html/head")[0]
+assert head.xpath("link[@rel='canonical']/@href") == [ogp.SITE_URL]
+description = ogp.description(len(r), nfig)
+assert head.xpath("title/text()") == [ogp.TITLE]
+for attr, values in {
+    "property": {
+        "og:type": "website", "og:site_name": ogp.TITLE,
+        "og:title": ogp.TITLE, "og:description": description,
+        "og:locale": "ja_JP", "og:url": ogp.SITE_URL,
+        "og:image": ogp.SITE_URL + ogp.IMAGE,
+        "og:image:secure_url": ogp.SITE_URL + ogp.IMAGE,
+        "og:image:type": "image/png", "og:image:width": str(ogp.WIDTH),
+        "og:image:height": str(ogp.HEIGHT), "og:image:alt": ogp.ALT,
+    },
+    "name": {
+        "description": description, "twitter:card": "summary_large_image",
+        "twitter:title": ogp.TITLE, "twitter:description": description,
+        "twitter:image": ogp.SITE_URL + ogp.IMAGE, "twitter:image:alt": ogp.ALT,
+    },
+}.items():
+    for key, value in values.items():
+        assert head.xpath(f"meta[@{attr}='{key}']/@content") == [value], key
+ogp.assert_image(out / ogp.IMAGE)
+print("PASS: static canonical URL, Open Graph, Twitter Card, 1200 × 630 PNG")

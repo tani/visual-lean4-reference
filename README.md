@@ -16,7 +16,7 @@ Install Lean using the pinned toolchain in lean-toolchain, Python 3.12, and the 
     python -m pip install -r requirements.txt
     python scripts/build.py
 
-Open dist/index.html (or serve dist with a static HTTP server). The build reruns the Lean examples and diagnostics, extracts exact tactic source spans and proof states from InfoTree, renders the native Typst diagrams and PDF, and validates the generated HTML against the extracted data. The downloadable source and HTML archives are generated within dist/downloads.
+Open dist/index.html (or serve dist with a static HTTP server). The build reruns the Lean examples and diagnostics, extracts exact tactic source spans and proof states from InfoTree, renders the native Typst diagrams and PDF, and validates the generated HTML against the extracted data. The downloadable source and HTML archives are generated within dist/downloads. The build also renders the 1200 × 630 social preview from the Typst template and verified intro diagram, adds Open Graph and Twitter Card tags to the static HTML, and checks their URLs and image dimensions. Fragment links share the same site-wide preview.
 
 ## Repository structure
 
@@ -25,7 +25,7 @@ Open dist/index.html (or serve dist with a static HTTP server). The build reruns
 - scripts/: full build, native SVG export, static HTML export and HTML integrity checks.
 - .github/workflows/pages.yml: verify/build on pushes and pull requests, publish static Pages on main.
 
-Generated PDFs, SVGs, standalone Typst, HTML and archives are not checked in. GitHub Actions builds and uploads them. Set Settings → Pages → Build and deployment → Source to GitHub Actions for the initial Pages deployment.
+Generated PDFs, SVGs, standalone Typst, HTML, the OGP image and archives are not checked in. GitHub Actions builds and uploads them. Set Settings → Pages → Build and deployment → Source to GitHub Actions for the initial Pages deployment.
 
 ## Verification scope
 

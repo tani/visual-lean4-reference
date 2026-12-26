@@ -36,7 +36,7 @@ jobs:
           "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
-      - name: Verify Lean examples, build Typst SVG/PDF and export static HTML
+      - name: Verify Lean examples, build Typst SVG/PDF and export HTML/OGP
         run: python scripts/build.py
       - name: Validate JavaScript
         run: node --check dist/app.js
