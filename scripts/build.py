@@ -46,7 +46,7 @@ def main():
     # Include the reconstructed sources and generated proof-state data in the downloadable source archive.
     ref_files = ["Examples.lean","Diagnostics.lean","Extract.lean","Inventory.lean","cached-proof.lrat",
                  "cached-proof.lrat.b64","check_failures.py","model.py","manual_checks.py","make_doc.py","verify.py",
-                 "descriptions.tsv","previous.typ","Visual-Lean4-Reference.typ","Visual-Lean4-Reference.pdf",
+                 "descriptions.tsv","previous.typ","operations.tsv","operation_figures.typ","proofgraph.py","Visual-Lean4-Reference.typ","Visual-Lean4-Reference.pdf",
                  "inventory.json","states.raw","diagnostics.raw","failures.json","records.json","coverage.json","verification.txt"]
     deliver=REF/"deliver"
     # The downloadable reference archive has its toolchain and rebuild instructions at archive root.

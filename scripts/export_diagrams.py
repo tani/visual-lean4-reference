@@ -39,6 +39,28 @@ names=[k for k,v in records.items() if 'info' in v]
 meta=json.loads(typst.query(str(temp), "metadata"))
 actual=[m["value"][1] for m in meta if m.get("value",[])[0:1]==["web-entry"]]
 assert actual==names, (actual,names)
+# Verify the actual SVG-rendering document emits the same assignment-edge
+# metadata as the source record; the arrow rendering is the same Typst code
+# that the PDF verifier inspects.
+from collections import defaultdict
+metadata=defaultdict(list)
+for x in meta:
+    v=x.get("value",[])
+    if isinstance(v,list) and len(v)>1 and v[0] in ("operation","flow-in","flow-out","flow-terminal","proof-input","empty-transition"):
+        metadata[v[1]].append(v)
+for n in names:
+    r=records[n]
+    if r["manual"]:continue
+    flow=r["diagram"]["flow"]["roots"]
+    ms=metadata[n]
+    assert [x[2] for x in ms if x[0]=="operation"]==[r["operation"]]
+    assert [(x[2],x[3]) for x in ms if x[0]=="flow-in"]==[(v["before"],v["kind"]) for v in flow]
+    assert [(x[2],x[3],x[4]) for x in ms if x[0]=="flow-out"]==[(v["before"],j,v["kind"]) for v in flow for j in v["after"]]
+    assert [(x[2],x[3]) for x in ms if x[0]=="flow-terminal"]==[(v["before"],v["kind"]) for v in flow if not v["after"]]
+    assert [(x[2],x[3]) for x in ms if x[0]=="proof-input"]==[(v["before"],fid) for v in flow for fid in v["used"]]
+    assert len([x for x in ms if x[0]=="empty-transition"])==(not flow)
+print("PASS: 155 SVG operation diagrams carry exactly the observed assignment routes")
+
 assert len(names)==len(pages)==175,(len(names),len(pages))
 for i,(name,page) in enumerate(zip(names,pages)):
     ET.fromstring(page)

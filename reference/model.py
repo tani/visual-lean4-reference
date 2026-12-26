@@ -1,4 +1,5 @@
 import json,re,pathlib,collections
+from proofgraph import collect, operation_specs
 P=pathlib.Path
 name_map={'(':'parentheses','Lean.Parser.Tactic.introMatch':'introMatch','Lean.Parser.Tactic.match':'match','Lean.Parser.Tactic.open':'open','Lean.Parser.Tactic.set_option':'set_option','Lean.Parser.Tactic.nestedTactic':'nestedTactic','Lean.Parser.Tactic.tacDepIfThenElse':'if h then else','Lean.Parser.Tactic.tacIfThenElse':'if then else','Lean.cdot':'bullet','exact':'exact h','intro':'intro h','revert':'revert h','apply':'apply f','have':'have h','cases':'cases h','rw':'rw [h]','simp':'simp [h]','induction':'induction n','repeat':'repeat left','Lean.Parser.Tactic.unknown':'unknown'}
 special={'wait_for_unblock_async':'Lean サーバーの非同期キャンセル・テスト専用。通常のバッチ実行では待ち続ける可能性があるため実行しない。','unknown':'未知のタクティック構文を扱うパーサーの内部形式。独立したユーザー向けのタクティックではない。'}
@@ -41,7 +42,7 @@ def visual(st):
   for i,g in enumerate(goals):
    for h in g['hyps']+[{'name':'','type':g['target'],'tree':g['tree']}]:
     role='hyp' if h['name'] else 'goal'
-    cells.append({'role':role,'name':h['name'],'type':h['type'],'tree':h['tree'],'goal':i,'gid':g['id'],'tokens':tokens(h['tree'])})
+    cells.append({'role':role,'name':h['name'],'type':h['type'],'tree':h['tree'],'fid':h.get('fid',''),'goal':i,'gid':g['id'],'tokens':tokens(h['tree'])})
   # On crowded states, collapse the widest subexpressions first. The full
   # underlying expression is still rendered in the InfoView and metadata.
   while sum(tw(c['tokens']) for c in cells)+8*len(goals)>460:
@@ -77,15 +78,19 @@ def visual(st):
   else:continue
   edges.append([idx,j])
  result['edges']=edges
+ result['flow']=collect(st)
  return result
 def build():
  records=read_examples('Examples.lean','states.raw')|read_examples('Diagnostics.lean','diagnostics.raw')
  descriptions=dict(l.rstrip('\n').split('\t',1) for l in P('descriptions.tsv').read_text().splitlines() if l)
  manual=list(records)[:20]
+ specs=operation_specs(P('operations.tsv'))
+ assert set(specs)==set(records)-set(manual)
  for n,r in records.items():
   r['desc']=descriptions.get(n,'')
   r['diagram']=visual(r['info']['states'])
   r['manual']=n in manual
+  if not r['manual']:r['operation']=specs[n]
  failures=json.loads(P('failures.json').read_text())
  inventory=json.loads(P('inventory.json').read_text())
  mapping=[]

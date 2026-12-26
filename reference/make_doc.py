@@ -64,6 +64,16 @@ base+=r'''
       #v(3pt)
       #infopanel("InfoView / 実行直後",r.info.states.after)
       #v(7pt)
+      #if r.info.states.assignments.rootChecks.len()>0 {
+        label-small("代入された証明項（元ゴール、抜粋）")
+        for (i,c) in r.info.states.assignments.rootChecks.enumerate() {
+          metadata(("assignment-root",t,i,c,r.diagram.flow.roots.at(i)))
+          let v=c.composed
+          let short=if v.len()>135 {v.slice(0,135)+"…"}else{v}
+          text(font:mono,size:8pt,fill:muted,short)
+          linebreak()
+        }
+      }
       #if r.status=="hole" {text(fill:red,size:9pt)[ゴール数は 0 だが、Lean は sorryAx を含む宣言を許容している。これは証明ではない。]}
       #if r.status=="trusted" {text(fill:rgb("#965315"),size:9pt)[実行は成功するが、ネイティブ計算・コード生成器を信頼する。カーネルのみの検証と区別する。]}
       #if t=="swap" {text(fill:muted,size:9pt)[本書の自作タクティック。標準の登録一覧には含まれない。]}
@@ -88,40 +98,9 @@ base+=r'''
   ).at(calc.rem(k,4)))
   txt(x,y+1,str.from-unicode(65+k),c:white,n:7,w:18)
 }
-#let auto-fig(t) = {
-  let r=records.at(t)
-  let d=r.diagram
-  for (i,j) in d.edges {
-    let a=d.before.atoms.at(i)
-    let b=d.after.atoms.at(j)
-    metadata(("edge",t,i,j))
-    wire(a.x,b.x,a:60,b:154,c:rgb("#8495a2"))
-  }
-  for (side,y) in (("before",35),("after",179)) {
-    let st=d.at(side)
-    if st.nodes.len()==0 {
-      at(142,y - 18,block(width:202pt,height:36pt,fill:if r.status=="hole" {rgb("#f8e0d9")}else{rgb("#eaf6f2")},radius:5pt,align(center+horizon,text(fill:status-color(r.status),weight:"bold",size:12pt,if r.status=="hole" {"未証明の穴"} else {"ゴールなし"}))))
-    }
-    for g in st.groups {
-      metadata(("group",t,side,g.goal,g.gid))
-      at(g.x,y - 25,rect(width:g.w*1pt,height:50pt,radius:4pt,stroke:0.7pt+pale,fill:white))
-      txt(g.x+g.w/2,y - 33,"ゴール "+str(g.goal+1),n:8,w:g.w)
-    }
-    for (i,n) in st.nodes.enumerate() {
-      metadata(("node",t,side,i,n))
-      if n.role=="goal" {at(n.x - n.w/2 + 3,y - 13,rect(width:(n.w - 6)*1pt,height:26pt,radius:3pt,stroke:1.7pt+ink))}
-      else if n.parts.len()>1 {at(n.x - n.w/2 + 3,y - 13,rect(width:(n.w - 6)*1pt,height:26pt,radius:3pt,stroke:0.6pt+pale))}
-      for (pi,p) in n.parts.enumerate() {
-        metadata(("part",t,side,i,pi,p))
-        if p.kind=="leaf" {glyph(p.x,y,p.key)}
-        else {txt(p.x,y,p.label,n:7.5,w:36)}
-      }
-      let s=if n.role=="goal" {"目標"} else {if n.name.len()>7 {n.name.slice(0,6)+"…"}else{n.name}}
-      txt(n.x,y+17,s,n:7.2,w:n.w)
-    }
-  }
-  if d.edges.len()==0 {txt(243,104,if r.status=="hole" {"穴で置換"} else if d.after.nodes.len()==0 {"ゴールを閉じる"} else {"一致する表示式の対応なし"},n:9,w:240)}
-}
+'''
+base+=P('operation_figures.typ').read_text()+'\n'
+base+=r'''
 #let negative-page(t,r) = {
   pagebreak(weak:true)
   metadata(("entry",t,r.status))
@@ -181,7 +160,7 @@ base+=r'''
     #v(6pt)
     各ページで強調した一行だけが、図と実際の InfoTree から抽出した InfoView の対応範囲。下の証明例はその一行を実行可能にする文脈である。
     #v(10pt)
-    最初の20項目は命題の内部構造も描く手作業の図解。以降は実際の仮定とゴールの式構造から自動生成する図解。大きい式は一つの図形にまとめる。
+    最初の20項目は手作業の図解。以降は各タクティックの操作を表す155種類の図解と、Leanのメタ変数代入から抽出したゴールの遷移を組み合わせる。大きい式は一つの図形にまとめる。
     #block(width:100%,height:112pt,stroke:0.7pt+pale,radius:5pt,{
       glyph(34,30,0);txt(34,50,"仮定 h",w:80)
       at(100,17,rect(width:26pt,height:26pt,stroke:1.7pt+ink,radius:3pt))
@@ -190,7 +169,7 @@ base+=r'''
       txt(274,53,"対応する要素",w:110)
     })
     #v(9pt)
-    同じ図形・文字は同じ表示上の式を示す（各ページ内のみ）。濃い枠はゴール、他は局所仮定。ゴールの順序は左から右。線は表示式が一致し、対応を一意に選べる部分を結ぶ。証明項の内部の依存関係ではない。
+    同じ図形・文字は同じ表示上の式を示す（各ページ内のみ）。濃い枠はゴール、他は局所仮定。ゴールの順序は左から右。矢印は元のゴールから実際の証明項が参照する部分ゴール、または解消へ進む。仮定の利用と局所名の変化は別に示す。中央の操作絵は例の意味を説明する模式図であり、実行内部の全ステップではない。
     #v(5pt)
     #text(size:9pt,fill:muted)[局所定義の値、インスタンス探索設定、提案・診断メッセージは図形の型ラベルに含まれない。InfoView のテキストは Lean の pretty-printer 出力。]
   ])

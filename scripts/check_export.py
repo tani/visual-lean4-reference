@@ -21,6 +21,8 @@ for resource in doc.xpath("//img[@src] | //script[@src] | //link[@href] | //a[@d
     if p.endswith('Visual-Lean4-HTML.zip'):continue
     assert (out/p).is_file(),p
 nfig=0
+assignment_data=json.loads((out/"downloads/proof-assignments.json").read_text())
+assert set(assignment_data)=={n for n,x in r.items() if "info" in x}
 for item in articles:
     name=item.get('data-name'); record=r[name]
     if 'info' in record:
@@ -36,12 +38,23 @@ for item in articles:
         assert item.xpath(".//*["+cls("observed")+"]/code")[0].text_content()==record['info']['tactic']
         assert [x.text_content() for x in item.xpath(".//*["+cls("proof-code")+"]//*["+cls("code-text")+"]")]==[l if l else ' ' for l in record['proof']],name
         assert item.xpath(".//*["+cls("focus-line")+"]//*["+cls("code-text")+"]")[0].text_content()==record['proof'][record['focus']]
+        evidence=assignment_data[name]
+        assert evidence=={'tactic':record['info']['tactic'],'assignments':record['info']['states']['assignments'],'flow':record['diagram']['flow']}
+        checks=evidence['assignments']['rootChecks']; roots=evidence['flow']['roots']
+        shown=item.xpath(".//*["+cls("assignment-root")+"]")
+        assert len(shown)==len(checks)==len(roots),name
+        for el,c,root in zip(shown,checks,roots):
+            assert el.get('data-before')==str(root['before']) and el.get('data-kind')==root['kind']
+            assert el.get('data-after')==','.join(map(str,root['after']))
+            assert el.xpath(".//*["+cls("composed")+"]/code")[0].text_content()==c['composed']
+            assert c['typeChecked']
+
     elif 'negative' in record:
         assert item.xpath(".//*["+cls("error-code")+"]/code")[0].text_content()==record['negative']['message'],name
         assert item.xpath(".//*["+cls("plain-code")+"]/code")[0].text_content()==record['negative']['code'],name
     else: assert not item.xpath(".//*["+cls("diagram-frame")+" or "+cls("state")+"]"),name
 assert nfig==175
-print("PASS: 186 HTML entries; 175 SVGs; 350 exact InfoView states; 175 original proof excerpts; 9 actual diagnostics; 188 parser rows; all IDs and local links")
+print("PASS: 186 HTML entries; 175 SVGs; 350 exact InfoView states; 175 original proof excerpts; 9 actual diagnostics; 188 parser rows; all IDs and local links; 175 proof-assignment evidence records")
 
 # Social crawlers must find the complete preview in the HTML head, without JS.
 head = doc.xpath("/html/head")[0]

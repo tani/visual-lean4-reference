@@ -161,33 +161,34 @@ example : P := by
 
 
 -- @entry introMatch
-example : P ∨ Q → True := by
-  intro | Or.inl _ => trivial | Or.inr _ => trivial -- @focus
+example : P ∨ Q → Q ∨ P := by
+  intro | Or.inl hp => exact Or.inr hp | Or.inr hq => exact Or.inl hq -- @focus
 
 
 -- @entry match
-example (h : P ∨ Q) : True := by
-  match h with | Or.inl _ => trivial | Or.inr _ => trivial -- @focus
+example (h : P ∨ Q) : Q ∨ P := by
+  match h with | Or.inl hp => exact Or.inr hp | Or.inr hq => exact Or.inl hq -- @focus
 
 
 -- @entry open
-example : True := by
-  open Nat in trivial -- @focus
+example : Nat := by
+  open Nat in exact zero -- @focus
 
 
 -- @entry set_option
 example : True := by
-  set_option pp.universes true in trivial -- @focus
+  set_option pp.universes true in trace_state -- @focus
+  trivial
 
 
 -- @entry if then else
-example (b : Bool) : True := by
-  if b then trivial else trivial -- @focus
+example (b : Bool) : P ∨ Q := by
+  if b then exact Or.inl P.mk else exact Or.inr Q.mk -- @focus
 
 
 -- @entry if h then else
-example (b : Bool) : True := by
-  if h : b then trivial else trivial -- @focus
+example (b : Bool) : b = true ∨ b = false := by
+  if h : b then exact Or.inl h else exact Or.inr (by cases b <;> simp_all) -- @focus
 
 
 -- @entry bullet
@@ -230,7 +231,7 @@ example (h : P) : P := by
 
 
 -- @entry apply_rfl
-example (n : Nat) : n = n := by
+example : P ↔ P := by
   apply_rfl -- @focus
 
 
@@ -245,7 +246,7 @@ example (n : Nat) : n = n := by
 
 
 -- @entry rfl'
-example (n : Nat) : n = n := by
+example (n : Nat) : twice n = n + n := by
   rfl' -- @focus
 
 
@@ -269,9 +270,9 @@ example : P ∧ Q := by
 
 
 -- @entry case'
-example : P ∧ Q := by
+example : (P ∨ Q) ∧ R := by
   constructor
-  case' left => skip -- @focus
+  case' left => left -- @focus
   all_goals constructor
 
 
@@ -300,8 +301,9 @@ example (h : P) (hq : Q) : Q := by
 
 
 -- @entry congr
-example (a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b := by
+example (a b : Nat) (h : a = b ∧ True) : Nat.succ a = Nat.succ b := by
   congr 1 -- @focus
+  exact h.1
 
 
 -- @entry contradiction
@@ -316,8 +318,9 @@ example (h : False) : P := by
 
 
 -- @entry exists
-example : ∃ n : Nat, n = 0 := by
+example : ∃ n : Nat, n = 0 ∧ P := by
   exists 0 -- @focus
+  exact ⟨rfl, P.mk⟩
 
 
 -- @entry expose_names
@@ -365,9 +368,9 @@ example (f g : Nat → Nat) (h : ∀ x, f x = g x) : f = g := by
 
 
 -- @entry fun_cases
-example (n : Nat) : pick n = pick n := by
+example (n : Nat) : pick n ≤ n := by
   fun_cases pick n -- @focus
-  all_goals rfl
+  all_goals simp_all [pick]
 
 
 -- @entry fun_induction
@@ -419,13 +422,15 @@ example : Nonempty Nat := by
 
 
 -- @entry injection
-example (a b : Nat) (h : Nat.succ a = Nat.succ b) : a = b := by
+example (a b : Nat) (h : Nat.succ a = Nat.succ b) : P := by
   injection h -- @focus
+  exact P.mk
 
 
 -- @entry injections
-example (a b : Nat) (h : some (some a) = some (some b)) : a = b := by
+example (a b : Nat) (h : some (some a) = some (some b)) : P := by
   injections -- @focus
+  exact P.mk
 
 
 -- @entry intros
@@ -705,23 +710,27 @@ example (n : Nat) : twice n = n + n := by
 
 
 -- @entry dsimp
-example (n : Nat) : twice n = n + n := by
+example (n m : Nat) (h : n + n = m) : twice n = m := by
   dsimp [twice] -- @focus
+  exact h
 
 
 -- @entry dsimp!
-example (n : Nat) : pick (n+1) = n := by
+example (n m : Nat) (h : n = m) : pick (n+1) = m := by
   dsimp! [pick] -- @focus
+  exact h
 
 
 -- @entry dsimp?
-example (n : Nat) : twice n = n + n := by
+example (n m : Nat) (h : n + n = m) : twice n = m := by
   dsimp? [twice] -- @focus
+  exact h
 
 
 -- @entry dsimp?!
-example (n : Nat) : twice n = n + n := by
+example (n m : Nat) (h : n + n = m) : twice n = m := by
   dsimp?! [twice] -- @focus
+  exact h
 
 
 -- @entry rewrite
@@ -747,63 +756,71 @@ example (h : P ↔ Q) (hq : Q) : P := by
 
 
 -- @entry simp!
-example (n : Nat) : n + 0 = n := by
+example (n : Nat) : n + 0 = n ∧ P := by
   simp! -- @focus
+  exact P.mk
 
 
 -- @entry simp?
-example (n : Nat) : n + 0 = n := by
+example (n : Nat) : n + 0 = n ∧ P := by
   simp? -- @focus
+  exact P.mk
 
 
 -- @entry simp?!
-example (n : Nat) : n + 0 = n := by
+example (n : Nat) : n + 0 = n ∧ P := by
   simp?! -- @focus
+  exact P.mk
 
 
 -- @entry simp_all
-example (n : Nat) : n + 0 = n := by
+example (n : Nat) : n + 0 = n ∧ P := by
   simp_all -- @focus
+  exact P.mk
 
 
 -- @entry simp_all!
-example (n : Nat) : n + 0 = n := by
+example (n : Nat) : n + 0 = n ∧ P := by
   simp_all! -- @focus
+  exact P.mk
 
 
 -- @entry simp_all?
-example (n : Nat) : n + 0 = n := by
+example (n : Nat) : n + 0 = n ∧ P := by
   simp_all? -- @focus
+  exact P.mk
 
 
 -- @entry simp_all?!
-example (n : Nat) : n + 0 = n := by
+example (n : Nat) : n + 0 = n ∧ P := by
   simp_all?! -- @focus
+  exact P.mk
 
 
 -- @entry simpa
-example (n : Nat) : n + 0 = n := by
-  simpa -- @focus
+example (n m : Nat) (h : n = m) : n + 0 = m := by
+  simpa using h -- @focus
 
 
 -- @entry simpa!
-example (n : Nat) : n + 0 = n := by
-  simpa! -- @focus
+example (n m : Nat) (h : n = m) : n + 0 = m := by
+  simpa! using h -- @focus
 
 
 -- @entry simpa?
-example (n : Nat) : n + 0 = n := by
-  simpa? -- @focus
+example (n m : Nat) (h : n = m) : n + 0 = m := by
+  simpa? using h -- @focus
 
 
 -- @entry simpa?!
-example (n : Nat) : n + 0 = n := by
-  simpa?! -- @focus
+example (n m : Nat) (h : n = m) : n + 0 = m := by
+  simpa?! using h -- @focus
 
 
 -- @entry ac_nf
-example (a b c : Nat) : a + (b + c) = c + a + b := by
+example (a b c d : Nat) (h : c + a + b = d) : a + (b + c) = d := by
   ac_nf -- @focus
+  ac_nf at h
 
 
 -- @entry ac_nf0
@@ -843,8 +860,9 @@ example : 2 + 3 = 5 := by
 
 
 -- @entry norm_cast
-example (n m : Nat) (h : n = m) : (n : Int) = (m : Int) := by
+example (n m : Nat) (h : n = m ∧ True) : (n : Int) = (m : Int) := by
   norm_cast -- @focus
+  exact h.1
 
 
 -- @entry norm_cast0
@@ -860,7 +878,7 @@ example (n m : Nat) : ((n + m : Nat) : Int) = (n : Int) + m := by
 
 
 -- @entry apply_mod_cast
-example (n m : Nat) (h : n ≤ m) : n ≤ m := by
+example (n m : Nat) (h : (n : Int) ≤ m) : n ≤ m := by
   apply_mod_cast h -- @focus
 
 

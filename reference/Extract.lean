@@ -31,6 +31,117 @@ partial def visualTree (e : Expr) (fuel : Nat := 2) : MetaM Json := do
       Meta.withLocalDecl n bi d fun x => mk "全称" #[d,b.instantiate1 x]
   | _ => return leaf
 
+-- Preserve expression structure (not just pretty-printed names). Lean's own
+-- expression traversal below independently collects direct dependencies.
+abbrev ExprGraphState := Std.HashMap Expr Nat × Array Json
+partial def exprNode (e : Expr) : StateM ExprGraphState Nat := do
+  if let some i := (← get).1[e]? then return i
+  let arr (tag : String) (xs : Array Json) := Json.arr (#[toJson tag] ++ xs)
+  let node ← match e with
+    | .bvar i => pure (arr "bvar" #[toJson i])
+    | .fvar i => pure (arr "fvar" #[toJson i.name.toString])
+    | .mvar i => pure (arr "mvar" #[toJson i.name.toString])
+    | .sort l => pure (arr "sort" #[toJson (toString l)])
+    | .const n ls => pure (arr "const" #[toJson n.toString, toJson (ls.map toString)])
+    | .app f a => pure (arr "app" #[toJson (← exprNode f), toJson (← exprNode a)])
+    | .lam n d b bi => pure (arr "lam" #[toJson n.toString, toJson (reprStr bi), toJson (← exprNode d), toJson (← exprNode b)])
+    | .forallE n d b bi => pure (arr "forall" #[toJson n.toString, toJson (reprStr bi), toJson (← exprNode d), toJson (← exprNode b)])
+    | .letE n t v b nondep => pure (arr "let" #[toJson n.toString, toJson nondep, toJson (← exprNode t), toJson (← exprNode v), toJson (← exprNode b)])
+    | .lit l => pure (arr "lit" #[toJson (reprStr l)])
+    | .mdata _ b => pure (arr "mdata" #[toJson (← exprNode b)])
+    | .proj n i b => pure (arr "proj" #[toJson n.toString, toJson i, toJson (← exprNode b)])
+  let (m, nodes) ← get
+  let i := nodes.size
+  set (m.insert e i, nodes.push node)
+  pure i
+
+def exprJson (e : Expr) : Json :=
+  let (root, (_, nodes)) := (exprNode e).run ({}, #[])
+  Json.mkObj [("root", toJson root), ("nodes", toJson nodes)]
+
+def rawMVars (e : Expr) : Array MVarId := (e.collectMVars {}).result
+
+def rawFVars (e : Expr) : Array FVarId := (Lean.collectFVars {} e).fvarIds
+
+-- One graph per observed tactic. Every node is a concrete entry of the
+-- post-tactic MetavarContext, or an open goal with no assignment. Delayed
+-- abstraction assignments are not confused with ordinary expression terms.
+def extractAssignments (ctx : ContextInfo) (ti : TacticInfo) : IO Json := do
+  let mc := ti.mctxAfter
+  let ctx := {ctx with mctx := mc}
+  ctx.runMetaM {} do
+    let mut queue := ti.goalsBefore.toArray ++ ti.goalsAfter.toArray
+    let mut seen : Std.HashSet MVarId := {}
+    let mut nodes : Array Json := #[]
+    let mut cursor := 0
+    while cursor < queue.size do
+      let g := queue[cursor]!
+      cursor := cursor + 1
+      if seen.contains g then continue
+      seen := seen.insert g
+      let gid := g.name.toString
+      let decl? := mc.findDecl? g <|> ti.mctxBefore.findDecl? g
+      match mc.getExprAssignmentCore? g with
+      | some term =>
+        let deps := rawMVars term
+        queue := queue ++ deps
+        let (pretty, checked, error) ← match decl? with
+          | none => pure ("", false, "missing declaration")
+          | some decl => Meta.withLCtx decl.lctx decl.localInstances do
+            let pretty := (← Meta.ppExpr term).pretty
+            -- Check the assignment in an isolated meta-context. Internal
+            -- nodes may have transient declaration scopes; check the composed
+            -- proof at the ORIGINAL before-goal separately below.
+            let result ← try
+              Meta.withNewMCtxDepth do
+                let expanded ← instantiateMVars term
+                let expected ← instantiateMVars decl.type
+                Meta.check expanded
+                let ty ← Meta.inferType expanded
+                let ok ← Meta.isDefEq ty expected
+                let error ← if ok then pure "" else pure s!"type: {← Meta.ppExpr ty}; expected: {← Meta.ppExpr expected}"
+                pure (ok, error)
+              catch e => pure (false, ← e.toMessageData.toString)
+            pure (pretty, result.1, result.2)
+        nodes := nodes.push <| Json.mkObj [
+          ("id", toJson gid), ("kind", toJson "expr"), ("term", exprJson term),
+          ("pretty", toJson pretty), ("typeChecked", toJson checked), ("checkError", toJson error),
+          ("refs", toJson (deps.map (·.name.toString))),
+          ("fvars", toJson ((rawFVars term).map (·.name.toString)))]
+      | none =>
+        match mc.getDelayedMVarAssignmentCore? g with
+        | some d =>
+          queue := queue.push d.mvarIdPending
+          nodes := nodes.push <| Json.mkObj [
+            ("id", toJson gid), ("kind", toJson "delayed"),
+            ("pending", toJson d.mvarIdPending.name.toString),
+            ("fvars", toJson (d.fvars.map exprJson))]
+        | none =>
+          nodes := nodes.push <| Json.mkObj [("id", toJson gid), ("kind", toJson "open")]
+    -- Independently inspect the fully composed assignment from each actual
+    -- original goal, in its pre-tactic local context. This avoids treating
+    -- internal delayed-abstraction bookkeeping as user-visible goals.
+    let rootChecks ← ti.goalsBefore.mapM fun g => do
+      let some decl := ti.mctxBefore.findDecl? g | throwError "missing original goal declaration"
+      Meta.withLCtx decl.lctx decl.localInstances do
+        let expanded ← instantiateMVars (mkMVar g)
+        let refs ← Meta.getMVars expanded
+        let visibleRefs := ti.goalsAfter.filter fun h => refs.contains h
+        let (checked, error) ← try
+          Meta.withNewMCtxDepth do
+            Meta.check expanded
+            let ty ← Meta.inferType expanded
+            let expected ← instantiateMVars decl.type
+            let ok ← Meta.isDefEq ty expected
+            let error ← if ok then pure "" else pure s!"type: {← Meta.ppExpr ty}; expected: {← Meta.ppExpr expected}"
+            pure (ok, error)
+          catch e => pure (false, ← e.toMessageData.toString)
+        pure <| Json.mkObj [
+          ("id", toJson g.name.toString), ("afterRefs", toJson (visibleRefs.map (·.name.toString))),
+          ("typeChecked", toJson checked), ("checkError", toJson error),
+          ("composed", toJson (← Meta.ppExpr expanded).pretty)]
+    return Json.mkObj [("nodes", toJson nodes), ("rootChecks", toJson rootChecks)]
+
 -- Extract one TacticInfo from the exact highlighted source range.
 def extractStates (ctx : ContextInfo) (ti : TacticInfo) : IO Json := do
   let render (mc : MetavarContext) (gs : List MVarId) : IO Json := do
@@ -44,13 +155,14 @@ def extractStates (ctx : ContextInfo) (ti : TacticInfo) : IO Json := do
         for decl in ← getLCtx do
           unless decl.isImplementationDetail do
             let ty ← Meta.ppExpr (← instantiateMVars decl.type)
-            hyps := hyps.push (Json.mkObj [("name", toJson decl.userName.toString), ("type", toJson ty.pretty), ("tree", ← visualTree decl.type)])
+            hyps := hyps.push (Json.mkObj [("name", toJson decl.userName.toString), ("fid", toJson decl.fvarId.name.toString), ("type", toJson ty.pretty), ("tree", ← visualTree decl.type), ("value", toJson (← decl.value?.mapM fun v => Meta.ppExpr v <&> (·.pretty)))])
         let target ← Meta.ppExpr (← instantiateMVars (← g.getType))
         pure <| Json.mkObj [("hyps", toJson hyps), ("target", toJson target.pretty), ("tree", ← visualTree (← g.getType)), ("id", toJson g.name.toString)]
     return Json.mkObj [("pretty", toJson pretty), ("goals", toJson goals)]
   let b ← render ti.mctxBefore ti.goalsBefore
   let a ← render ti.mctxAfter ti.goalsAfter
-  return Json.mkObj [("before", b), ("after", a)]
+  let assignments ← extractAssignments ctx ti
+  return Json.mkObj [("before", b), ("after", a), ("assignments", assignments)]
 
 def main (args : List String) : IO UInt32 := do
   let path := args.headD "Examples.lean"
@@ -79,7 +191,7 @@ def main (args : List String) : IO UInt32 := do
           let endp := inputCtx.fileMap.toPosition r.stop
           let ln := (input.splitOn "\n").getD (p.line - 1) ""
           -- Only a node spanning the complete highlighted tactic, not an inner child.
-          if p.line == endp.line && ln.endsWith " -- @focus" &&
+          if !([`Lean.Parser.Tactic.tacticSeq, `Lean.Parser.Tactic.tacticSeq1Indented].contains ti.stx.getKind) && p.line == endp.line && ln.endsWith " -- @focus" &&
              text.trim == (ln.dropRight " -- @focus".length).trim then
             let st ← extractStates ctx ti
             return acc.push (Json.mkObj [
