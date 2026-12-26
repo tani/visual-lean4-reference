@@ -49,11 +49,7 @@ base+=r'''
     block(width:100%)[
       #label-small("図解")
       #v(5pt)
-      #block(width:100%,height:268pt,stroke:0.7pt+pale,radius:5pt)[
-        #at(11,8,label-small("実行前"))
-        #at(0,30,block(width:486pt,height:213pt,fig))
-        #at(11,247,label-small("実行後"))
-      ]
+      #canvas(fig)
       #v(10pt)
       #code-proof(t,r)
     ],
@@ -87,17 +83,7 @@ base+=r'''
   for (i,k) in order.enumerate(){wire(209+k*34,start+i*34)}
   if order.len()==2 {wire(209,151,b:94);txt(151,107,"証明完了",c:teal);txt(151,9,"仮定 h",w:62);shape(151,30,0)}
 })
-#let glyph(x,y,k) = {
-  let colors=(rgb("#3478bf"),rgb("#ed7637"),rgb("#199779"),rgb("#9263c1"),rgb("#bd5869"),rgb("#307f91"))
-  let c=colors.at(calc.rem(k,colors.len()))
-  at(x - 9,y - 9,(
-    circle(radius:9pt,fill:c),
-    polygon((9pt,0pt),(18pt,18pt),(0pt,18pt),fill:c),
-    rect(width:18pt,height:18pt,fill:c,radius:1pt),
-    polygon((9pt,0pt),(18pt,9pt),(9pt,18pt),(0pt,9pt),fill:c)
-  ).at(calc.rem(k,4)))
-  txt(x,y+1,str.from-unicode(65+k),c:white,n:7,w:18)
-}
+#let glyph = token
 '''
 base+=P('operation_figures.typ').read_text()+'\n'
 base+=r'''

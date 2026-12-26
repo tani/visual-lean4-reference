@@ -7,8 +7,8 @@
   let changes=d.flow.context
   for g in st.groups {
     metadata(("group",t,side,g.goal,g.gid))
-    at(g.x,y - 23,rect(width:g.w*1pt,height:46pt,radius:4pt,stroke:0.7pt+pale,fill:white))
-    txt(g.x+g.w/2,y - 20,"ゴール "+str(g.goal + 1),n:8,w:g.w)
+    at(g.x,y - 16,rect(width:g.w*1pt,height:40pt,radius:6pt,stroke:0.8pt+pale,fill:white))
+    if st.groups.len()>1 {txt(g.x+g.w/2,y + (if side=="before" {-25}else{33}),"枝 "+str(g.goal + 1),n:9,w:g.w,c:ink)}
   }
   for (i,n) in st.nodes.enumerate() {
     metadata(("node",t,side,i,n))
@@ -22,19 +22,19 @@
       else if side=="after" and events.contains("add") and not events.contains("same") {teal}
       else if events.contains("rename") or events.contains("change") {rgb("#95701f")} else {none}
     if n.role=="goal" {
-      at(n.x - n.w/2 + 3,y - 13,rect(width:(n.w - 6)*1pt,height:26pt,radius:3pt,stroke:1.7pt+ink,fill:white))
+      at(n.x - n.w/2 + 3,y - 13,rect(width:(n.w - 6)*1pt,height:26pt,radius:5pt,stroke:1.7pt+ink,fill:white))
     } else if marked!=none or used or n.parts.len()>1 {
-      at(n.x - n.w/2 + 3,y - 13,rect(width:(n.w - 6)*1pt,height:26pt,radius:3pt,
+      at(n.x - n.w/2 + 3,y - 13,rect(width:(n.w - 6)*1pt,height:26pt,radius:5pt,
         stroke:0.9pt+(if marked!=none {marked}else if used {teal}else{pale}),
         fill:if marked==red {rgb("#fff2ed")}else if marked==teal or used {rgb("#eaf6f2")}else{white}))
     }
     for (pi,p) in n.parts.enumerate() {
       metadata(("part",t,side,i,pi,p))
       if p.kind=="leaf" {glyph(p.x,y,p.key)}
-      else {txt(p.x,y,p.label,n:7.5,w:36)}
+      else {txt(p.x,y,p.label,n:8.6,w:36)}
     }
-    let s=if n.role=="goal" {"目標"} else {if n.name.len()>7 {n.name.slice(0,6)+"…"}else{n.name}}
-    txt(n.x,y + 16,s,n:7.2,w:n.w,c:if marked!=none {marked}else{muted})
+    let s=if n.role=="goal" {"目標"} else {if n.w < 50 and n.name.len()>4 {n.name.slice(0,3)+"…"}else if n.name.len()>7 {n.name.slice(0,6)+"…"}else{n.name}}
+    txt(n.x,y + 18.5,s,n:9,w:n.w,c:if marked!=none {marked}else{muted})
     if marked!=none {
       metadata(("context-mark",t,side,i,events))
       if side=="after" and events.contains("add") {txt(n.x+n.w/2 - 4,y - 12,"+",c:teal,n:9,w:12)}
@@ -51,7 +51,7 @@
   glyph(x,y,k)
 }
 #let tiny-hole(x,y,c:ink) = at(x - 12,y - 12,rect(width:24pt,height:24pt,radius:3pt,stroke:(paint:c,thickness:1.2pt,dash:"dashed"),fill:white))
-#let tiny-label(x,y,t,c:muted) = txt(x,y,t,n:7.8,w:85,c:c)
+#let tiny-label(x,y,t,c:muted) = txt(x,y,t,n:9,w:85,c:c)
 #let draw-motif(mode,ka,kb,kc,variant,bk,ak,uk,removed,added,bheads,aheads,closed,empty) = {
   let y=104
   let green=rgb("#eaf6f2")
@@ -66,7 +66,7 @@
   } else if mode=="plug" {
     glyph(190,y,uk.at(0,default:ka));horizontal-arrow(203,y,236);tiny-hole(251,y);horizontal-arrow(267,y,292);pict-cell(309,y,ka,fill:green);tick(329)
   } else if mode=="reflect" {
-    glyph(189,y - 8,ka);glyph(189,y + 8,ka);horizontal-arrow(204,y,237);pict-cell(253,y,ka,fill:green);horizontal-arrow(270,y,303);tick(319)
+    glyph(189,y - 12,ka);glyph(189,y + 12,ka);horizontal-arrow(204,y,237);pict-cell(253,y,ka,fill:green);horizontal-arrow(270,y,303);tick(319)
   } else if mode=="apply" {
     pict-cell(180,y,ka);horizontal-arrow(197,y,225)
     at(228,y - 15,rect(width:56pt,height:30pt,radius:4pt,fill:white,stroke:1pt+ink))
@@ -78,13 +78,20 @@
       at(158,y - 16,rect(width:53pt,height:32pt,stroke:1.2pt+ink,radius:3pt))
       glyph(172,y,bk.at(0));glyph(198,y,bk.at(1))
     } else {pict-cell(180,y,ka)}
-    for j in range(count) {
-      let yy=y + (j - (count - 1)/2)*20
-      at(211,y,line(end:(49pt,(yy - y)*1pt),stroke:1pt+teal))
+    if count==3 {
+      horizontal-arrow(215,y,241)
+      for j in range(3) {
+        let xx=258+j*32
+        tiny-hole(xx,y);glyph(xx,y,outs.at(j))
+      }
+    } else {for j in range(count) {
+      let yy=y + (j - (count - 1)/2)*26
+      at(if mode=="split" and bk.len()>1 {211}else{193},y,line(end:((if mode=="split" and bk.len()>1 {49}else{67})*1pt,(yy - y)*1pt),stroke:1pt+teal))
       if closed {pict-cell(277,yy,outs.at(j),fill:green);tick(302,yy:yy)}
       else {tiny-hole(277,yy);glyph(277,yy,outs.at(j))}
     }
-    if mode=="induct" {at(273,y+23,line(end:(41pt,-9pt),stroke:1.3pt+teal));tiny-label(328,y+12,"帰納仮定")}
+    }
+    if mode=="induct" {tiny-label(330,y+12,"帰納仮定",c:teal)}
     if variant.contains("順序") {tiny-label(325,y - 10,"順序")}
   } else if mode=="unpack" or mode=="expand" {
     at(167,y - 17,rect(width:48pt,height:34pt,radius:3pt,stroke:1.3pt+ink,fill:gray));glyph(191,y,removed.at(0,default:uk.at(0,default:ka)))
@@ -109,7 +116,7 @@
     pict-cell(182,y,ka)
     if mode=="remove" {pict-cell(211,y,removed.at(0,default:kb),fill:rgb("#fff2ed"),stroke:red);cross(217,yy:y - 16)}
     else if mode=="rename" {tiny-label(182,y + 18,"旧名")}
-    horizontal-arrow(228,y,262)
+    horizontal-arrow(if mode=="remove" {228}else{200},y,262)
     pict-cell(278,y,ka)
     if mode=="extend" {pict-cell(309,y,added.at(0,default:kb),fill:green,stroke:teal);txt(322,y - 14,"+",c:teal,n:12,w:16)}
     else if mode=="remove" {tiny-hole(309,y,c:red)}
@@ -117,7 +124,7 @@
   } else if mode=="cancel" {
     if closed {
       pict-cell(181,y,uk.at(0,default:ka));pict-cell(216,y,uk.at(1,default:kb))
-      txt(227,y - 14,"−",c:red,n:12,w:16)
+      at(220,y - 21,circle(radius:6pt,fill:red));txt(226,y - 15,"−",c:white,n:10,w:14)
       horizontal-arrow(231,y,264,c:red)
       at(269,y - 15,circle(radius:15pt,fill:rgb("#fff0eb"),stroke:1pt+red));cross(284)
       horizontal-arrow(300,y,324);tick(339)
@@ -130,8 +137,8 @@
     tiny-hole(240,y);glyph(240,y,ka);horizontal-arrow(256,y,286)
     tiny-hole(304,y);glyph(304,y,kb)
   } else if mode=="point" {
-    at(170,y - 19,rect(width:58pt,height:38pt,radius:4pt,stroke:1pt+ink))
-    for j in range(3) {glyph(185+j*14,y,ka)}
+    at(150,y - 19,rect(width:78pt,height:38pt,radius:4pt,stroke:1pt+ink))
+    for j in range(3) {glyph(164+j*25,y,ka)}
     horizontal-arrow(233,y,267)
     pict-cell(285,y,ka);pict-cell(316,y,kb)
   } else if mode=="select" {
@@ -139,7 +146,7 @@
     for j in range(count) {
       pict-cell(166+j*30,y,bheads.at(j),fill:if j==0 {green}else{white},stroke:if j==0 {teal}else{pale})
     }
-    horizontal-arrow(290,y,312)
+    horizontal-arrow(185+(count - 1)*30,y,312)
     if closed {tick(334)} else {pict-cell(334,y,aheads.at(0,default:ka),fill:green)}
   } else if mode=="scope" or mode=="package" {
     let c=if mode=="package" {teal}else{muted}
@@ -156,23 +163,23 @@
     else {tiny-label(249,y - 9,if mode=="scope" {variant}else{"補題"})}
   } else if mode=="loop" or mode=="rollback" {
     pict-cell(184,y,ka);horizontal-arrow(200,y,237);pict-cell(254,y,kb)
-    at(254,y - 13,curve(curve.move((0pt,0pt)),curve.cubic((0pt,-27pt),(-70pt,-27pt),(-70pt,0pt)),stroke:1.2pt+(if mode=="rollback"{red}else{teal})))
+    at(254,y - 13,curve(curve.move((0pt,0pt)),curve.cubic((0pt,-16pt),(-70pt,-16pt),(-70pt,0pt)),stroke:1.2pt+(if mode=="rollback"{red}else{teal})))
     at(181,y - 18,polygon((0pt,0pt),(6pt,0pt),(3pt,6pt),fill:if mode=="rollback"{red}else{teal}))
     horizontal-arrow(271,y,308)
     if mode=="rollback" {pict-cell(325,y,ka);cross(254,yy:y + 16)}else{pict-cell(325,y,kc)}
   } else if mode=="search" {
     for (j,k) in (ka,kb,kc).enumerate() {pict-cell(175+j*29,y,k,stroke:if j==1 {teal}else{pale})}
-    at(195,y - 21,circle(radius:20pt,stroke:1.5pt+teal))
-    at(226,y - 4,line(end:(12pt,11pt),stroke:2pt+teal))
+    at(187,y - 17,circle(radius:17pt,stroke:1.5pt+teal))
+    at(214,y + 12,line(end:(10pt,10pt),stroke:2pt+teal))
     horizontal-arrow(253,y,286);tiny-hole(305,y);glyph(305,y,kb);if closed {tick(327)}
   } else if mode=="inspect" or mode=="pass" or mode=="wait" or mode=="output" {
     pict-cell(180,y,ka);horizontal-arrow(197,y,285,c:muted);pict-cell(304,y,ka)
     if mode=="inspect" {at(230,y - 12,circle(radius:12pt,fill:white,stroke:1.5pt+teal));at(252,y + 8,line(end:(11pt,10pt),stroke:2pt+teal));tick(244)}
-    if mode=="output" {at(243,y - 2,line(end:(0pt,-17pt),stroke:1.2pt+teal));at(219,y - 32,rect(width:48pt,height:15pt,fill:green,stroke:0.7pt+teal,radius:2pt));tiny-label(243,y - 25,"出力")}
+    if mode=="output" {at(243,y - 2,line(end:(0pt,-17pt),stroke:1.2pt+teal));at(219,y - 23,rect(width:48pt,height:15pt,fill:green,stroke:0.7pt+teal,radius:2pt));tiny-label(243,y - 16,"出力")}
     if mode=="wait" {at(233,y - 12,circle(radius:12pt,fill:white,stroke:1.1pt+ink));at(245,y,line(end:(0pt,-7pt),stroke:1pt+ink));at(245,y,line(end:(6pt,3pt),stroke:1pt+ink))}
   } else if mode=="chain" {
     glyph(177,y,ka);horizontal-arrow(191,y,228);glyph(243,y,kb);horizontal-arrow(257,y,294);glyph(309,y,kc)
-    at(177,y + 12,curve(curve.move((0pt,0pt)),curve.cubic((35pt,21pt),(96pt,21pt),(132pt,0pt)),stroke:1.1pt+teal))
+    at(177,y + 12,curve(curve.move((0pt,0pt)),curve.cubic((35pt,12pt),(96pt,12pt),(132pt,0pt)),stroke:1.1pt+teal))
   } else if mode=="cast" {
     let ring(x,k) = {at(x - 14,y - 14,rect(width:28pt,height:28pt,radius:3pt,stroke:1.5pt+rgb("#9263c1"),fill:gray));glyph(x,y,k)}
     if variant=="内側へ" {
@@ -259,10 +266,11 @@
       if d.after.groups.len()==0 {
         wire(p,p,a:145,b:169,c:c)
         at(p - 32,170,rect(width:64pt,height:29pt,radius:4pt,fill:if root.kind=="hole"{rgb("#fff0e9")}else{rgb("#eaf6f2")},stroke:0.9pt+c))
-        txt(p,184,if root.kind=="hole" {"未証明 ?"}else if root.kind=="pending" {"保留"}else{"✓ 解消"},c:c,n:10,w:64)
+        txt(p,184,if root.kind=="hole" {"未証明 ?"}else if root.kind=="pending" {"保留"}else{"✓ 解消"},c:c,n:11,w:64)
       } else {
         wire(p,p,a:145,b:153,c:c)
-        txt(p,155,if root.kind=="hole" {"?"}else{"✓"},c:c,n:10,w:20)
+        at(p - 8,150,circle(radius:8pt,fill:c))
+        txt(p,158,if root.kind=="hole" {"?"}else{"✓"},c:white,n:10,w:20)
       }
     }
   }
@@ -283,7 +291,7 @@
     }
   }
   // An illustrated operation, not an arbitrary edge between equal labels.
-  at(112,76,rect(width:262pt,height:69pt,radius:5pt,fill:rgb("#f7faf9"),stroke:0.7pt+rgb("#c9ddd7")))
+  at(112,76,rect(width:262pt,height:69pt,radius:10pt,fill:rgb("#eff9f6"),stroke:1pt+rgb("#a8d8ce")))
   let bk=d.before.atoms.filter(a=>a.role=="goal").map(a=>a.key)
   let ak=d.after.atoms.filter(a=>a.role=="goal").map(a=>a.key)
   let used-fids=roots.map(r=>r.used).flatten()
@@ -297,9 +305,10 @@
   let aheads=d.after.groups.map(g=>d.after.atoms.find(a=>a.role=="goal" and a.gid==g.gid).key)
   metadata(("operation",t,op,bk,ak,uk,removed,added,bheads,aheads))
   draw-motif(op.mode,ka,kb,kc,op.variant,bk,ak,uk,removed,added,bheads,aheads,d.after.groups.len()==0,n==0)
-  txt(243,136,op.label,n:8.6,w:260,c:ink)
+  txt(243,136,op.label,n:10.5,w:260,c:ink)
   // Short qualifier explicitly denotes the behavior of this syntax variant.
-  txt(57,104,op.variant,n:8,w:98,c:teal)
+  at(12,93,rect(width:91pt,height:23pt,radius:6pt,fill:rgb("#e2f5ef")))
+  txt(57,104,op.variant,n:10,w:90,c:teal)
   if roots.any(r=>r.openOutside>0) {txt(427,106,"内部の保留",n:8,w:105,c:rgb("#965315"))}
   draw-state(t,r,"before",30)
   draw-state(t,r,"after",184)

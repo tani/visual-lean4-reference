@@ -16,11 +16,7 @@ head+='''
   pagebreak(weak:true)
   assert(code==records.at(t).info.tactic)
   metadata(("web-entry",t))
-  block(width:100%,height:268pt,stroke:0.7pt+pale,radius:5pt)[
-    #at(11,8,label-small("実行前"))
-    #at(0,30,block(width:486pt,height:213pt,fig))
-    #at(11,247,label-small("実行後"))
-  ]
+  canvas(fig)
 }
 '''
 body=s[end:s.index('#let negative-page',end)]

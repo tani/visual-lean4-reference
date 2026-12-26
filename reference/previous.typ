@@ -1,33 +1,47 @@
 // Visual Lean 4 Reference — typst compile Visual-Lean4-Focused.typ
 // Coordinates are in points, measured from the top left of each diagram.
-#let ink = rgb("#213344")
-#let muted = rgb("#50667a")
-#let teal = rgb("#007866")
+#let ink = rgb("#172e4b")
+#let muted = rgb("#425b73")
+#let teal = rgb("#007665")
 #let red = rgb("#bf422e")
-#let pale = rgb("#e1e9ef")
+#let pale = rgb("#cedce6")
 #let mono = ("DejaVu Sans Mono", "Noto Sans Mono CJK JP", "Noto Sans CJK JP")
 #set document(title: "Visual Lean 4 Reference", description: "図で読む Lean 4 のタクティック")
 #set text(font: ("DejaVu Sans", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic"), size: 10pt, lang: "ja", fill: ink)
 #set page(width: 880pt, height: 600pt, margin: (x: 36pt, y: 32pt),
   footer: context {set text(size: 8pt, fill: muted); [Visual Lean 4 Reference #h(1fr) #counter(page).display()]})
 #let at(x,y,body) = place(top+left, dx:x*1pt,dy:y*1pt,body)
-#let txt(x,y,t,c:muted,n:9,w:140) = {metadata(("t",x,y,t));at(x - w/2,y - 8,box(width:w*1pt,height:16pt,align(center+horizon,text(size:n*1pt,fill:c,t))))}
-#let shape(x,y,k) = {metadata(("p",x,y,k)); at(x - 8,y - 8,(
-  circle(radius:8pt,fill:rgb("#3478bf")),
-  polygon((8pt,0pt),(16pt,15pt),(0pt,15pt),fill:rgb("#ed7637")),
-  rect(width:16pt,height:16pt,fill:rgb("#199779")),
-  polygon((8pt,0pt),(16pt,8pt),(8pt,16pt),(0pt,8pt),fill:rgb("#9263c1"))
-).at(k))}
-#let frame(x,y,w) = at(x - w/2,y - 17,rect(width:w*1pt,height:34pt,stroke:1pt+ink,fill:white))
+#let txt(x,y,t,c:muted,n:10,w:140) = {metadata(("t",x,y,t));at(x - w/2,y - 8,box(width:w*1pt,height:16pt,align(center+horizon,text(size:n*1pt,weight:if c==white or c==ink or c==teal {"bold"}else{"medium"},fill:c,t))))}
+#let token(x,y,k) = {
+  let c=(rgb("#235fc0"),rgb("#c34c12"),rgb("#007d68"),rgb("#7843ad"),rgb("#b33560"),rgb("#176780")).at(calc.rem(k,6))
+  let j=calc.rem(k,4)
+  at(x - 10,y - 10,(
+    circle(radius:10pt,fill:c),
+    polygon((10pt,-1pt),(21pt,19pt),(-1pt,19pt),fill:c),
+    rect(width:20pt,height:20pt,fill:c,radius:4pt),
+    polygon((10pt,-1pt),(21pt,10pt),(10pt,21pt),(-1pt,10pt),fill:c)
+  ).at(j))
+  at(x - 9,y - 8 + (if j==1 {2.4}else{0}),box(width:18pt,height:16pt,align(center+horizon,text(size:9pt,weight:"bold",fill:white,str.from-unicode(65+k)))))
+}
+#let shape(x,y,k) = {metadata(("p",x,y,k));token(x,y,k)}
+#let canvas(fig) = block(width:486pt,height:268pt,clip:true,radius:9pt,fill:rgb("#f5f8fc"))[
+  #at(0,92,rect(width:486pt,height:92pt,fill:white))
+  #for (y,t,c) in ((7,"実行前",ink),(242,"実行後",teal)) {
+    at(11,y,rect(width:49pt,height:19pt,radius:5pt,fill:c))
+    at(11,y,box(width:49pt,height:19pt,align(center+horizon,text(fill:white,size:10pt,weight:"bold",t))))
+  }
+  #at(0,30,block(width:486pt,height:213pt,fig))
+]
+#let frame(x,y,w) = at(x - w/2,y - 17,rect(width:w*1pt,height:34pt,radius:5pt,stroke:1.4pt+ink,fill:white))
 #let cell(x,y,k) = {frame(x,y,34);shape(x,y,k)}
 #let row(x,y,ks) = {for (i,k) in ks.enumerate(){cell(x+i*34,y,k)}}
 #let pair(x,y,a,t,b) = {frame(x,y,110);shape(x - 37,y,a);txt(x,y,t);shape(x+37,y,b)}
-#let wire(x,z,a:48,b:156,c:ink) = {
+#let wire(x,z,a:48,b:156,c:teal) = {
   metadata(("w",x,z,a,b));let m = (b - a)*0.5pt
-  for pen in (3.5pt+white,0.95pt+c) {
+  for pen in (4pt+white,1.55pt+c) {
     at(x,a,curve(curve.move((0pt,0pt)),curve.cubic((0pt,m),((z - x)*1pt,m),((z - x)*1pt,2*m)),stroke:pen))
   }
-  at(z - 3,b - 5,polygon((0pt,0pt),(6pt,0pt),(3pt,6pt),fill:c))
+  at(z - 4,b - 6,polygon((0pt,0pt),(8pt,0pt),(4pt,7pt),fill:c))
 }
 #let links(..arr) = {for p in arr.pos(){wire(..p)}}
 #let op(x,y,t,c:ink,w:78) = {
