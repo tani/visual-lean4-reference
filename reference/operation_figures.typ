@@ -229,32 +229,12 @@
   }
   if variant.contains("追加の信頼") {txt(368,y,"!",c:rgb("#965315"),n:16,w:18)}
 }
-// Route the incoming branches first, then draw one shared stem and tip.
-#let incoming(xs,p,a,c) = {
-  if xs.len()==1 {wire(xs.first(),p,a:a,b:76,c:c)} else {
-    let join=58
-    for x in xs {metadata(("w",x,p,a,76))}
-    for halo in (true,false) {
-      for (i,x) in xs.enumerate() {
-        let dx=(p - x)*1pt
-        let dy=(join - a)*1pt
-        let pen=if halo {4pt+white}else{1.55pt+(if i==0 {c}else{teal})}
-        at(x,a,curve(curve.move((0pt,0pt)),curve.cubic((0pt,dy*0.45),(dx*0.75,dy*0.45),(dx,dy)),stroke:pen))
-      }
-    }
-    metadata(("junction",xs,p,join,70,76))
-    at(p,join,line(end:(0pt,13pt),stroke:1.55pt+c))
-    at(p - 1.8,join - 1.8,circle(radius:1.8pt,fill:c))
-    at(p - 4,70,polygon((0pt,0pt),(8pt,0pt),(4pt,6pt),fill:c))
-  }
-}
 #let auto-fig(t) = {
   let r=records.at(t)
   let d=r.diagram
   let op=r.operation
   let roots=d.flow.roots
   let n=roots.len()
-  let lift=if roots.any(r=>r.used.len()>0) {15}else{0}
   let at-target(side,i) = d.at(side).nodes.find(x=>x.goal==i and x.role=="goal")
   let colors=(teal,rgb("#3478bf"),rgb("#9263c1"),rgb("#b76e25"))
   let color(i,kind) = if kind=="hole" {red} else if kind in ("retain","update") {muted} else {colors.at(calc.rem(i,colors.len()))}
@@ -267,15 +247,14 @@
     let x=at-target("before",i).x
     let p=port(i)
     metadata(("flow-in",t,i,root.kind,x,p))
-    let xs=(x,)
+    wire(x,p,a:58,b:76,c:c)
     for fid in root.used {
       let node=d.before.nodes.find(v=>v.goal==i and v.fid==fid)
       if node!=none {
         metadata(("proof-input",t,i,fid,node.x,p))
-        xs.push(node.x)
+        wire(node.x,p,a:58,b:76,c:teal)
       }
     }
-    incoming(xs,p,58 - lift,c)
     if root.after.len()>0 {
       for j in root.after {
         let z=at-target("after",j).x
@@ -308,7 +287,7 @@
       let b=d.before.nodes.filter(v=>v.goal==c.before.at(0) and v.role=="hyp").at(c.before.at(1))
       let a=d.after.nodes.filter(v=>v.goal==c.after.at(0) and v.role=="hyp").at(c.after.at(1))
       metadata(("local-change",t,c,b.x,a.x))
-      wire(b.x,a.x,a:58 - lift,b:159,c:rgb("#95701f"))
+      wire(b.x,a.x,a:58,b:159,c:rgb("#95701f"))
     }
   }
   // An illustrated operation, not an arbitrary edge between equal labels.
@@ -331,6 +310,6 @@
   at(12,93,rect(width:91pt,height:23pt,radius:6pt,fill:rgb("#e2f5ef")))
   txt(57,104,op.variant,n:10,w:90,c:teal)
   if roots.any(r=>r.openOutside>0) {txt(427,106,"内部の保留",n:8,w:105,c:rgb("#965315"))}
-  draw-state(t,r,"before",30 - lift)
+  draw-state(t,r,"before",30)
   draw-state(t,r,"after",184)
 }

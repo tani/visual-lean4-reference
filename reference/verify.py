@@ -130,22 +130,15 @@ def verify(fresh=False):
    assert len([x for x in seg if x[0]=='empty-transition'])==(not roots)
    # Every semantic arrow has an actual rendered wire with exactly the same
    # coordinates, including closing arrows and the identity of the endpoints.
-   start=43 if any(v['used'] for v in roots) else 58
-   junctions=[x[1:] for x in seg if x[0]=='junction']
-   assert len(junctions)==sum(bool(v['used']) for v in roots)
-   for v,junction in zip((v for v in roots if v['used']),junctions):
-    i=v['before']
-    xs=[target('before',i)['x']]+[x[2] for x in expected_inputs if x[0]==i]
-    assert junction==[xs,ports[i],58,70,76],(n,junction)
    want_w=[]
    for v in roots:
     i=v['before'];p=ports[i]
-    want_w.append([target('before',i)['x'],p,start,76])
-    want_w.extend([[next(nd['x'] for nd in diagram['before']['nodes'] if nd['goal']==i and nd['fid']==fid),p,start,76] for fid in v['used']])
+    want_w.append([target('before',i)['x'],p,58,76])
+    want_w.extend([[next(nd['x'] for nd in diagram['before']['nodes'] if nd['goal']==i and nd['fid']==fid),p,58,76] for fid in v['used']])
     if v['after']:want_w.extend([[p,target('after',j)['x'],145,159] for j in v['after']])
     else:want_w.append([p,p,145,153 if diagram['after']['groups'] else 169])
    if not roots:want_w.extend([[243,243,48,76],[243,243,145,167]])
-   want_w.extend([[x[1],x[2],start,159] for x in local])
+   want_w.extend([[x[1],x[2],58,159] for x in local])
    got_w=[x[1:] for x in seg if x[0]=='w']
    assert len(want_w)==len(got_w),(n,want_w,got_w)
    for a,b in zip(got_w,want_w):equal_coords(a,b)
